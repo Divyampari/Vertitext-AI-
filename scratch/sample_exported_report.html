@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>VeriText AI — Academic Similarity Report: CS601 AI Term Paper — Neural Attributions</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #6366f1;
+            --accent: #06b6d4;
+            --border: #334155;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --success: #10b981;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #0b1120;
+            color: #e2e8f0;
+            margin: 0;
+            padding: 30px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: #131d31;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 40px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .header {
+            border-bottom: 2px solid var(--border);
+            padding-bottom: 24px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .brand {
+            font-size: 1.8rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #818cf8, #06b6d4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .meta-text {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+        .grid-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 35px;
+        }
+        .card {
+            background: #1e293b;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 18px;
+            text-align: center;
+        }
+        .card-num {
+            font-size: 2rem;
+            font-weight: 700;
+            margin: 8px 0;
+        }
+        .card-label {
+            color: var(--text-muted);
+            font-size: 0.82rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            font-size: 0.9rem;
+        }
+        th {
+            background: #1e293b;
+            color: #94a3b8;
+            padding: 12px 14px;
+            border: 1px solid var(--border);
+            text-align: left;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+        }
+        td {
+            padding: 14px;
+            border: 1px solid var(--border);
+            background: rgba(30, 41, 59, 0.4);
+            vertical-align: top;
+        }
+        tr:hover td {
+            background: rgba(30, 41, 59, 0.8);
+        }
+        .badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            display: inline-block;
+        }
+        .badge-exact { background: rgba(239,68,68,0.25); color: #f87171; border: 1px solid #ef4444; }
+        .badge-high { background: rgba(245,158,11,0.25); color: #fbbf24; border: 1px solid #f59e0b; }
+        .badge-para { background: rgba(168,85,247,0.25); color: #c084fc; border: 1px solid #a855f7; }
+        .badge-mod { background: rgba(59,130,246,0.25); color: #60a5fa; border: 1px solid #3b82f6; }
+        .badge-unmatched { background: rgba(100,116,139,0.2); color: #94a3b8; border: 1px solid #475569; }
+        .disclaimer {
+            margin-top: 40px;
+            padding: 20px;
+            background: rgba(30, 41, 59, 0.6);
+            border-left: 4px solid var(--accent);
+            border-radius: 6px;
+            font-size: 0.85rem;
+            color: #94a3b8;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div>
+                <div class="brand">VeriText AI</div>
+                <div style="font-size:1.15rem; font-weight:600; margin-top:4px;">Academic Similarity & Integrity Report</div>
+                <div class="meta-text">Target: <strong>CS601 AI Term Paper — Neural Attributions</strong> | Generated: 2026-10-23 21:56:31</div>
+            </div>
+            <div style="text-align:right;">
+                <span style="font-size:0.85rem; background:#22c55e20; color:#4ade80; border:1px solid #22c55e40; padding:6px 12px; border-radius:20px;">
+                    Offline Heuristic + Neural Engine
+                </span>
+            </div>
+        </div>
+
+        <div class="grid-cards">
+            <div class="card">
+                <div class="card-label">Peak Lexical Match</div>
+                <div class="card-num" style="color: #38bdf8;">17.9%</div>
+                <div class="meta-text">TF-IDF N-Gram</div>
+            </div>
+            <div class="card">
+                <div class="card-label">Exact Sentence Matches</div>
+                <div class="card-num" style="color: #f87171;">1</div>
+                <div class="meta-text">Verbatim sentences</div>
+            </div>
+            <div class="card">
+                <div class="card-label">Paraphrase Risks</div>
+                <div class="card-num" style="color: #c084fc;">0</div>
+                <div class="meta-text">Semantic overlap</div>
+            </div>
+            <div class="card">
+                <div class="card-label">Citation Concerns</div>
+                <div class="card-num" style="color: #fbbf24;">0</div>
+                <div class="meta-text">Missing nearby citations</div>
+            </div>
+            <div class="card">
+                <div class="card-label">References Checked</div>
+                <div class="card-num" style="color: #4ade80;">2</div>
+                <div class="meta-text">In scope</div>
+            </div>
+        </div>
+
+        <h3 style="margin-top:30px; font-weight:700; color:#f1f5f9;">Sentence-by-Sentence Audit Matrix</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:40px;">#</th>
+                    <th>Submitted Passage</th>
+                    <th style="width:120px; text-align:center;">Category</th>
+                    <th style="width:80px; text-align:center;">Lexical</th>
+                    <th style="width:80px; text-align:center;">Semantic</th>
+                    <th>Matched Reference & Passage</th>
+                    <th>Reasoning & Advisory</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr>
+            <td style="text-align:center; font-weight:bold;">1</td>
+            <td style="font-size:0.92rem; line-height:1.4;">Artificial intelligence has transformed modern computational research across numerous disciplines.</td>
+            <td style="text-align:center;"><span class="badge badge-exact">Exact match</span></td>
+            <td style="text-align:center;">100.0%</td>
+            <td style="text-align:center;">N/A</td>
+            <td style="font-size:0.88rem;"><strong>Foundations of Artificial Intelligence</strong><br><span style="color:#64748b;">Artificial intelligence has transformed modern computational research across numerous disciplines.</span></td>
+            <td style="font-size:0.84rem; color:#475569;">• <strong>Verbatim Exact Overlap:</strong> Inspect primary source. If intended as a quotation, enclose in quotation marks and attribute formal citation.</td>
+        </tr>
+        
+        <tr>
+            <td style="text-align:center; font-weight:bold;">2</td>
+            <td style="font-size:0.92rem; line-height:1.4;">In this investigation, we analyze whether neural language models respect academic attribution boundaries.</td>
+            <td style="text-align:center;"><span class="badge badge-unmatched">Unmatched</span></td>
+            <td style="text-align:center;">3.8%</td>
+            <td style="text-align:center;">N/A</td>
+            <td style="font-size:0.88rem;"><strong>Foundations of Artificial Intelligence</strong><br><span style="color:#64748b;">Natural language processing models have achieved state-of-the-art benchmark performance through self-attention mechanisms and transformer architectures.</span></td>
+            <td style="font-size:0.84rem; color:#475569;">Clear</td>
+        </tr>
+        
+        <tr>
+            <td style="text-align:center; font-weight:bold;">3</td>
+            <td style="font-size:0.92rem; line-height:1.4;">According to ethical standards, "Academic integrity serves as the cornerstone of credible scientific discovery and institutional trust" (Johnson, 2021).</td>
+            <td style="text-align:center;"><span class="badge badge-high">High similarity</span></td>
+            <td style="text-align:center;">67.5%</td>
+            <td style="text-align:center;">N/A</td>
+            <td style="font-size:0.88rem;"><strong>Scholarly Ethics and Integrity</strong><br><span style="color:#64748b;">Academic integrity serves as the cornerstone of credible scientific discovery and institutional trust.</span></td>
+            <td style="font-size:0.84rem; color:#475569;">• <strong>Quoted Passage Attribution Verification:</strong> Confirm that the quotation is verbatim accurate and that page numbers or citation identifiers are appended.</td>
+        </tr>
+        
+        <tr>
+            <td style="text-align:center; font-weight:bold;">4</td>
+            <td style="font-size:0.92rem; line-height:1.4;">However, the backpropagation procedure determines the derivative of the error metric across connection parameters through calculus chain rules.</td>
+            <td style="text-align:center;"><span class="badge badge-unmatched">Unmatched</span></td>
+            <td style="text-align:center;">10.7%</td>
+            <td style="text-align:center;">N/A</td>
+            <td style="font-size:0.88rem;"><strong>Foundations of Artificial Intelligence</strong><br><span style="color:#64748b;">Backpropagation computes the gradient of the loss function with respect to the network weights using the chain rule of calculus.</span></td>
+            <td style="font-size:0.84rem; color:#475569;">Clear</td>
+        </tr>
+        
+        <tr>
+            <td style="text-align:center; font-weight:bold;">5</td>
+            <td style="font-size:0.92rem; line-height:1.4;">Our experimental methodology introduces an automated rule verification pipeline to evaluate student submissions.</td>
+            <td style="text-align:center;"><span class="badge badge-unmatched">Unmatched</span></td>
+            <td style="text-align:center;">3.7%</td>
+            <td style="text-align:center;">N/A</td>
+            <td style="font-size:0.88rem;"><strong>Foundations of Artificial Intelligence</strong><br><span style="color:#64748b;">Backpropagation computes the gradient of the loss function with respect to the network weights using the chain rule of calculus.</span></td>
+            <td style="font-size:0.84rem; color:#475569;">Clear</td>
+        </tr>
+        
+            </tbody>
+        </table>
+
+        <div class="disclaimer">
+            <strong>Academic Review Advisory:</strong> This report is produced by an algorithmic decision-support tool.
+            Similarity scores represent mathematical lexical and semantic overlap with the supplied reference documents,
+            not definitive proof of academic dishonesty. Proper citation practices, common domain terminology,
+            and independent synthesis require human scholarly judgment.
+        </div>
+    </div>
+</body>
+</html>

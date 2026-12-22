@@ -1,0 +1,161 @@
+"""Page: About VeriText AI & Academic Curriculum Mapping
+
+Includes:
+- System overview and design philosophy
+- AI Course Syllabus Mapping (LU-I through LU-V)
+- Course Outcome Mapping Table (CO1–CO5)
+- Architecture and algorithm summaries
+"""
+
+import streamlit as st
+import pandas as pd
+from plagiarism_engine.ui_common import apply_theme, render_brand_header
+
+apply_theme()
+render_brand_header(
+    page_title="About the Project",
+    page_description="System architecture, technology stack, and comprehensive mapping to Artificial Intelligence Learning Units"
+)
+
+tab_overview, tab_syllabus, tab_co, tab_tech = st.tabs([
+    "📖 Project Overview",
+    "🎓 AI Syllabus Mapping (LU-I to LU-V)",
+    "📊 Course Outcome Mapping (CO1–CO5)",
+    "⚙️ Technology & Algorithms"
+])
+
+# --- TAB 1: PROJECT OVERVIEW ---
+with tab_overview:
+    st.subheader("VeriText AI — Intelligent Plagiarism & Academic Similarity Analyzer")
+    st.markdown(
+        """
+        **VeriText AI** is an advanced, offline-first academic similarity analysis platform developed as a college Artificial Intelligence microproject.
+        Unlike simplistic keyword searchers, VeriText AI integrates **lexical TF-IDF n-gram vectorization**, **dense neural sentence embeddings**,
+        **heuristic citation proximity detection**, and **symbolic IF–THEN rule reasoning** to deliver an explainable, transparent similarity report.
+
+        ### Key Distinctions & Novelties:
+        1. **Explainable Similarity Heatmap:** Every sentence is categorized into clear review bands with direct links to closest matching reference passages.
+        2. **Academic Paraphrasing Risk Analyzer:** Flags instances where lexical overlap is low but underlying semantic sentence meaning remains virtually identical.
+        3. **Citation-Aware Similarity Review:** Cross-references matching passages against nearby in-text citation patterns (Author-Year and bracketed styles).
+        4. **Local Reference Library:** Persistent SQLite repository with SHA-256 fingerprinting to eliminate duplicate uploads without retaining raw files.
+        5. **Deterministic AI Review Assistant:** 100% offline reasoning assistant providing grounded revision recommendations without generative hallucinations.
+        6. **Originality Improvement Workspace:** Editorial workbench enabling reviewers to record manual resolutions and export unresolved concern punchlists.
+        """
+    )
+
+# --- TAB 2: AI SYLLABUS MAPPING ---
+with tab_syllabus:
+    st.subheader("Mapping to Artificial Intelligence Curriculum")
+    st.markdown("Detailed alignment with the five core Learning Units of the Artificial Intelligence syllabus:")
+
+    with st.expander("LU-I — Foundations of Artificial Intelligence: Intelligent Agent Paradigm", expanded=True):
+        st.markdown(
+            """
+            - **Intelligent Agent Architecture:** VeriText AI operates as a **Goal-Based Utility Agent** designed to assess textual originality.
+            - **Percepts / Inputs:** Multi-format document text (pasted text, TXT, PDF, DOCX), reference candidate corpora, user-configured similarity thresholds.
+            - **Actions / Operators:** Unicode normalization, sentence boundary segmentation, TF-IDF vectorization, dense embedding inference, symbolic rule firing.
+            - **Environment:** Academic evaluation repository (partially observable, deterministic, static during analysis, discrete sentence states).
+            - **Performance Measure:** Precision of sentence boundary matching, absence of score inflation, explainability of flagged evidence.
+            """
+        )
+
+    with st.expander("LU-II — Problem-Solving Strategies & Search Techniques: Similarity Search", expanded=True):
+        st.markdown(
+            """
+            - **Similarity-Based Search:** Finding plagiarism candidates is formulated as a **Nearest-Neighbor Search problem** in a continuous vector space.
+            - **Search Space:** High-dimensional sentence representations across all active reference documents ($d=384$ for dense embeddings, $V$ for TF-IDF).
+            - **Candidate Ranking:** For each submitted sentence $s_i$, the system evaluates cosine similarity $\cos(\vec{s}_i, \vec{r}_j)$ against all candidate reference sentences $r_j$ to identify $\arg\max_j \text{Sim}(s_i, r_j)$.
+            - **Search Optimization:** Candidate filtering eliminates unpromising pairs before fine-grained multi-metric evaluation.
+            """
+        )
+
+    with st.expander("LU-III — Knowledge Representation & Logic: Structured Fact Modeling", expanded=True):
+        st.markdown(
+            """
+            - **Fact Representation:** Analysis facts are represented as structured propositions:
+              `MatchFact(SentenceID=i, LexicalSim=0.25, SemanticSim=0.88, NearbyCitation=False, BestReference='Paper_A')`.
+            - **Ontology of Evidence:** Distinguishes verbatim overlap, conceptual paraphrasing, quoted text, common boilerplate, and unattributed similarity.
+            - **Knowledge Persistence:** Structured facts are stored in SQLite relational tables with integrity constraints and SHA-256 deduplication.
+            """
+        )
+
+    with st.expander("LU-IV — Rule-Based and Symbolic Reasoning: Production Rule Engine", expanded=True):
+        st.markdown(
+            """
+            - **Inference Engine:** Dedicated forward-chaining symbolic rule engine implementing 7 production rules:
+              - **R1 (Exact Match):** $\\text{Sim}_{\\text{exact}} = 1.0 \\implies \\text{Critical Verbatim Flag}$
+              - **R2 (Paraphrase):** $\\text{Sim}_{\\text{sem}} \\ge 0.72 \\land \\text{Sim}_{\\text{lex}} \\le 0.45 \\implies \\text{Paraphrase Risk Flag}$
+              - **R3 (Unattributed):** $\\text{Sim} \\ge 0.65 \\land \\neg \\text{CitationNearby} \\implies \\text{Missing Attribution Concern}$
+              - **R4 (Quoted Text):** $\\text{IsQuoted} \\land \\text{Sim} \\ge 0.60 \\implies \\text{Quotation Verification}$
+              - **R5 (Boilerplate):** $\\text{WordCount} < 6 \\land \\text{Sim}_{\\text{lex}} > 0.40 \\implies \\text{Common Phrase (Dismissable)}$
+              - **R6 (Extraction):** $\\text{Words} < 15 \\implies \\text{Insufficient Length Warning}$
+              - **R7 (Baseline):** $|\\text{Refs}| = 0 \\implies \\text{No Baseline Advisory}$
+            """
+        )
+
+    with st.expander("LU-V — Learning and Expert Systems: Statistical NLP & Neural Representations", expanded=True):
+        st.markdown(
+            """
+            - **Statistical Feature Learning:** Sub-linear TF-IDF (Term Frequency-Inverse Document Frequency) unigram and bigram representation learning.
+            - **Pretrained Neural Representations:** Dense transformer sentence embeddings using self-attention mechanisms (`all-MiniLM-L6-v2`) trained on 1B+ sentence pairs.
+            - **Expert Advisory System:** Rule-based decision-support expert system translating mathematical similarity matrices into prioritized academic integrity recommendations.
+            """
+        )
+
+# --- TAB 3: COURSE OUTCOME MAPPING (CO1–CO5) ---
+with tab_co:
+    st.subheader("Course Outcome (CO) Mapping & Evidence Matrix")
+
+    co_data = [
+        {
+            "Course Outcome": "CO1: Formulate and evaluate Artificial Intelligence agents and environmental characteristics.",
+            "Relevant Learning Unit": "LU-I",
+            "Project Component": "Agent Pipeline (`plagiarism_engine/pipeline.py`)",
+            "Evidence in VeriText AI": "Implements an intelligent agent workflow with explicit percept inputs, multi-stage operators, and structured explainable outputs."
+        },
+        {
+            "Course Outcome": "CO2: Apply search and optimization techniques to solve complex computational problems.",
+            "Relevant Learning Unit": "LU-II",
+            "Project Component": "Candidate Sentence Matching (`sentence_matching.py`)",
+            "Evidence in VeriText AI": "Implements cosine similarity nearest-neighbor search across reference sentence embeddings to identify peak candidate matches."
+        },
+        {
+            "Course Outcome": "CO3: Construct structured knowledge representations and logical assertions.",
+            "Relevant Learning Unit": "LU-III",
+            "Project Component": "Fact Extraction & Database Persistence (`database.py`)",
+            "Evidence in VeriText AI": "Structures analysis evidence, citations, and sentence match metrics into queryable relational SQLite schemas with SHA-256 hashing."
+        },
+        {
+            "Course Outcome": "CO4: Design and implement symbolic rule-based inference and expert reasoning systems.",
+            "Relevant Learning Unit": "LU-IV",
+            "Project Component": "Rules Reasoning Engine (`rules_engine.py`)",
+            "Evidence in VeriText AI": "Implements 7 production IF-THEN rules with configurable thresholds, severity ratings, and evidence retention."
+        },
+        {
+            "Course Outcome": "CO5: Utilize statistical learning and neural representations for automated decision support.",
+            "Relevant Learning Unit": "LU-V",
+            "Project Component": "TF-IDF & Neural Embeddings (`document_similarity.py`, `semantic_analysis.py`)",
+            "Evidence in VeriText AI": "Applies TF-IDF n-grams and SentenceTransformer dense embeddings combined with the AI Review Assistant for actionable recommendations."
+        }
+    ]
+
+    st.dataframe(pd.DataFrame(co_data), use_container_width=True, hide_index=True)
+
+# --- TAB 4: TECHNOLOGY & ALGORITHMS ---
+with tab_tech:
+    st.subheader("Mathematical Formulas and Algorithm Specifications")
+    st.markdown(
+        r"""
+        ### 1. TF-IDF Representation
+        $$\text{TF-IDF}(t, d, D) = (1 + \log \text{TF}(t, d)) \times \log\left(\frac{1 + |D|}{1 + \text{DF}(t, D)}\right) + 1$$
+
+        ### 2. Cosine Vector Similarity
+        $$\text{CosineSimilarity}(\vec{u}, \vec{v}) = \frac{\vec{u} \cdot \vec{v}}{\|\vec{u}\|_2 \|\vec{v}\|_2} = \frac{\sum_{i=1}^{n} u_i v_i}{\sqrt{\sum_{i=1}^{n} u_i^2} \sqrt{\sum_{i=1}^{n} v_i^2}}$$
+
+        ### 3. Word & N-Gram Jaccard Index
+        $$J(A, B) = \frac{|A \cap B|}{|A \cup B|}$$
+
+        ### 4. Blended Lexical Similarity Metric
+        $$\text{Sim}_{\text{lex}}(s_a, s_b) = 0.5 \times J_{\text{unigram}}(s_a, s_b) + 0.5 \times J_{\text{bigram}}(s_a, s_b)$$
+        """
+    )

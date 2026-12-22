@@ -1,0 +1,179 @@
+"""Page: AI Review Assistant & Originality Improvement Workspace
+
+Combines:
+- Novelty 5: AI Review Assistant (deterministic, evidence-grounded academic reasoning)
+- Novelty 6: Originality Improvement Workspace (interactive passage-level resolution tracking)
+"""
+
+import streamlit as st
+import pandas as pd
+from plagiarism_engine.ui_common import apply_theme, render_brand_header
+
+apply_theme()
+render_brand_header(
+    page_title="AI Review Assistant",
+    page_description="Evidence-grounded revision guidance and interactive originality resolution workspace"
+)
+
+report = st.session_state.get("current_report")
+
+if not report:
+    st.info("ℹ️ No active analysis report loaded. Please run a new analysis or select a past run from 'Analysis History'.")
+    if st.button("🚀 Start New Analysis"):
+        st.switch_page("pages/1_New_Analysis.py")
+    st.stop()
+
+summary = report.get("summary", {})
+guidance = report.get("review_guidance", {})
+sentence_matches = report.get("sentence_matches", [])
+
+# Overall Integrity Status Banner
+status_color = guidance.get("status_color", "green")
+status_text = guidance.get("overall_status", "Evaluation Complete")
+
+color_map = {
+    "red": "rgba(239, 68, 68, 0.2)",
+    "amber": "rgba(245, 158, 11, 0.2)",
+    "green": "rgba(16, 185, 129, 0.2)"
+}
+border_map = {
+    "red": "#ef4444",
+    "amber": "#f59e0b",
+    "green": "#10b981"
+}
+
+st.markdown(
+    f"""
+    <div style="background:{color_map.get(status_color, '#1e293b')}; border:1px solid {border_map.get(status_color, '#334155')}; border-radius:10px; padding:18px; margin-bottom:24px;">
+        <div style="font-size:0.85rem; text-transform:uppercase; letter-spacing:0.05em; color:#94a3b8;">Academic Review Assessment</div>
+        <div style="font-size:1.4rem; font-weight:700; color:#f8fafc; margin-top:4px;">{status_text}</div>
+        <div style="font-size:0.9rem; color:#cbd5e1; margin-top:6px;">
+            Target Document: <strong>{summary.get('submitted_title')}</strong> &bull; Total Sentences: {summary.get('total_sentences')}
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
+
+tab_guidance, tab_workspace = st.tabs(["🤖 AI Review Assistant", "✍️ Originality Improvement Workspace"])
+
+# --- TAB 1: AI REVIEW ASSISTANT ---
+with tab_guidance:
+    st.subheader("Actionable Revision Items")
+    action_items = guidance.get("action_items", [])
+    if action_items:
+        for item in action_items:
+            priority = item.get("priority", "Moderate")
+            badge_cls = "badge-exact" if priority == "Critical" else "badge-paraphrase"
+            st.markdown(
+                f"""
+                <div style="background:#11192d; border:1px solid #1e293b; border-radius:8px; padding:16px; margin-bottom:14px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span style="font-size:1.05rem; font-weight:600; color:#f1f5f9;">{item.get('title')}</span>
+                        <span class="{badge_cls}">{priority} Priority</span>
+                    </div>
+                    <p style="color:#cbd5e1; font-size:0.9rem; line-height:1.5; margin:0;">{item.get('description')}</p>
+                    <div style="font-size:0.82rem; color:#818cf8; margin-top:8px;">Flagged Sentence Numbers: {item.get('sentence_indices')}</div>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+    else:
+        st.success("✓ No high-priority integrity concerns detected. Document demonstrates substantial original composition.")
+
+    st.write("")
+    col_src, col_cit = st.columns(2)
+    with col_src:
+        st.subheader("📚 Source Reference Recommendations")
+        src_recs = guidance.get("source_recommendations", [])
+        if src_recs:
+            for sr in src_recs:
+                st.info(f"**{sr['reference_title']}** ({sr['flagged_passage_count']} matches)\n\n{sr['guidance']}")
+        else:
+            st.caption("No single reference accounts for an excessive proportion of overlap.")
+
+    with col_cit:
+        st.subheader("🔖 Citation Health Analysis")
+        cit_notes = guidance.get("citation_notes", [])
+        if cit_notes:
+            for cn in cit_notes:
+                st.warning(cn)
+        else:
+            st.caption("✓ In-text citations and quotations appear aligned with flagged passages.")
+
+        boiler_notes = guidance.get("boilerplate_notes", [])
+        if boiler_notes:
+            for bn in boiler_notes:
+                st.caption(f"💡 {bn}")
+
+    st.write("---")
+    st.subheader("⚠️ System Disclaimers & Epistemic Boundaries")
+    for lim in guidance.get("limitations", []):
+        st.caption(f"• {lim}")
+
+# --- TAB 2: ORIGINALITY IMPROVEMENT WORKSPACE ---
+with tab_workspace:
+    st.subheader("Novelty 6: Originality Improvement Workspace")
+    st.markdown(
+        "Interactive editorial workspace to systematically review each flagged sentence, "
+        "verify attribution, record resolutions, and export an unresolved items punchlist."
+    )
+
+    resolutions = st.session_state.setdefault("sentence_resolutions", {})
+
+    flagged_sentences = [s for s in sentence_matches if s.get("classification") != "Unmatched"]
+
+    if flagged_sentences:
+        st.write(f"Reviewing **{len(flagged_sentences)}** passage(s) requiring academic inspection:")
+
+        for fs in flagged_sentences:
+            s_idx = fs.get("submitted_index", 0)
+            cur_res = resolutions.get(s_idx, "Needs Review")
+
+            with st.expander(f"Sentence #{s_idx+1}: [{fs.get('classification')}] {fs.get('submitted_original')[:55]}...", expanded=False):
+                w_col1, w_col2 = st.columns([3, 2])
+                with w_col1:
+                    st.markdown("**Submitted Passage:**")
+                    st.write(fs.get("submitted_original"))
+                    st.markdown(f"**Reference Passage:** *({fs.get('best_ref_title')})*")
+                    st.write(fs.get("best_ref_original") or "None")
+
+                with w_col2:
+                    st.markdown("**Academic Resolution:**")
+                    new_res = st.selectbox(
+                        "Status",
+                        options=["Needs Review", "Verified Citation", "Common Domain Phrase", "Rewritten / Resolved"],
+                        index=["Needs Review", "Verified Citation", "Common Domain Phrase", "Rewritten / Resolved"].index(cur_res),
+                        key=f"res_select_{s_idx}"
+                    )
+                    resolutions[s_idx] = new_res
+
+                    notes = st.text_input(
+                        "Editorial Notes / Source Page",
+                        value="",
+                        placeholder="e.g. Page 4, Section 2 attributed",
+                        key=f"res_notes_{s_idx}"
+                    )
+
+        # Unresolved Summary
+        unresolved = [
+            {"Sentence #": fs["submitted_index"]+1, "Passage": fs["submitted_original"], "Classification": fs["classification"], "Status": resolutions.get(fs["submitted_index"], "Needs Review")}
+            for fs in flagged_sentences
+            if resolutions.get(fs["submitted_index"], "Needs Review") == "Needs Review"
+        ]
+
+        st.write("---")
+        st.subheader(f"Unresolved Concerns Punchlist ({len(unresolved)})")
+        if unresolved:
+            st.dataframe(pd.DataFrame(unresolved), use_container_width=True, hide_index=True)
+            punchlist_csv = pd.DataFrame(unresolved).to_csv(index=False)
+            st.download_button(
+                "📥 Export Unresolved Punchlist (CSV)",
+                data=punchlist_csv,
+                file_name="unresolved_integrity_punchlist.csv",
+                mime="text/csv"
+            )
+        else:
+            st.success("🎉 All flagged passages have been reviewed and resolved!")
+    else:
+        st.success("✓ No passages flagged for review in this analysis.")

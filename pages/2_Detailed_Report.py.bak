@@ -1,0 +1,323 @@
+"""Page: Detailed Similarity Report
+
+Features:
+- Document overview metrics & similarity score breakdown
+- Novelty 1: Sentence-by-Sentence Similarity Heatmap with interactive inspection
+- Novelty 4: Academic Paraphrasing Risk Analyzer (Lexical vs Semantic divergence)
+- Novelty 2: Citation Concern Callouts
+- Interactive filterable audit table
+- Export downloads: CSV, structured JSON, standalone rich HTML report
+"""
+
+import streamlit as st
+import pandas as pd
+import json
+
+from plagiarism_engine.ui_common import apply_theme, render_brand_header
+from plagiarism_engine.report_generator import (
+    generate_matches_dataframe,
+    export_report_csv,
+    export_report_json,
+    export_report_html
+)
+
+apply_theme()
+render_brand_header(
+    page_title="Detailed Similarity Report",
+    page_description="Comprehensive sentence-level audit, explainable similarity heatmap, and multi-format exports"
+)
+
+# Check if active report exists in session
+report = st.session_state.get("current_report")
+
+if not report:
+    st.info("ℹ️ No active analysis report found in current session. Please run a new analysis or load a report from 'Analysis History'.")
+    if st.button("🚀 Go to New Analysis"):
+        st.switch_page("pages/1_New_Analysis.py")
+    st.stop()
+
+summary = report.get("summary", {})
+doc_sim = report.get("doc_similarity", {})
+sentence_matches = report.get("sentence_matches", [])
+
+# Top Metric Summary Cards
+col1, col2, col3, col4, col5 = st.columns(5)
+
+with col1:
+    st.markdown(
+        f"""
+        <div class="vt-metric-card">
+            <div class="vt-metric-label">Peak Lexical Match</div>
+            <div class="vt-metric-value" style="color:#38bdf8;">{summary.get('overall_lexical_similarity', 0.0)*100:.1f}%</div>
+            <div style="font-size:0.75rem; color:#64748b;">TF-IDF N-Gram Overlap</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+with col2:
+    st.markdown(
+        f"""
+        <div class="vt-metric-card">
+            <div class="vt-metric-label">Exact Sentence Matches</div>
+            <div class="vt-metric-value" style="color:#f87171;">{summary.get('exact_matches', 0)}</div>
+            <div style="font-size:0.75rem; color:#64748b;">100% Verbatim matches</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+with col3:
+    st.markdown(
+        f"""
+        <div class="vt-metric-card">
+            <div class="vt-metric-label">Paraphrase Risks</div>
+            <div class="vt-metric-value" style="color:#c084fc;">{summary.get('paraphrase_risks', 0)}</div>
+            <div style="font-size:0.75rem; color:#64748b;">High Semantic / Low Lexical</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+with col4:
+    st.markdown(
+        f"""
+        <div class="vt-metric-card">
+            <div class="vt-metric-label">Citation Concerns</div>
+            <div class="vt-metric-value" style="color:#fbbf24;">{summary.get('citation_concerns', 0)}</div>
+            <div style="font-size:0.75rem; color:#64748b;">Matches lacking attribution</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+with col5:
+    st.markdown(
+        f"""
+        <div class="vt-metric-card">
+            <div class="vt-metric-label">References Checked</div>
+            <div class="vt-metric-value" style="color:#34d399;">{summary.get('reference_count', 0)}</div>
+            <div style="font-size:0.75rem; color:#64748b;">{summary.get('total_sentences', 0)} sentences evaluated</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+st.write("")
+
+# Metadata Banner
+m_col1, m_col2 = st.columns([3, 1])
+with m_col1:
+    st.caption(
+        f"**Target Document:** {summary.get('submitted_title')} &nbsp;|&nbsp; "
+        f"**SHA-256:** `{summary.get('submitted_sha256')[:16]}...` &nbsp;|&nbsp; "
+        f"**Timestamp:** {summary.get('timestamp')}"
+    )
+with m_col2:
+    sem_info = summary.get("semantic_model_status", {})
+    if sem_info.get("enabled"):
+        st.caption("🟢 **Semantic Neural Model:** Enabled (all-MiniLM-L6-v2)")
+    else:
+        st.caption("🟠 **Semantic Neural Model:** Fallback (Lexical Analysis)")
+
+st.write("---")
+
+# NOVELTY 1: Similarity Heatmap
+st.subheader("🔥 Novelty 1: Explainable Similarity Heatmap")
+st.markdown(
+    "Visual sentence-by-sentence interactive heatmap. Sentences are color-coded based on match severity. "
+    "Select any sentence to inspect the exact matching reference source passage and symbolic rule reasoning."
+)
+
+# Heatmap legend
+st.markdown(
+    """
+    <div style="margin-bottom:12px; display:flex; gap:10px; flex-wrap:wrap; font-size:0.85rem;">
+        <span class="badge-exact">■ Exact Match (100%)</span>
+        <span class="badge-paraphrase">■ Paraphrase Risk (High Sem / Low Lex)</span>
+        <span class="badge-high">■ High Similarity (>=65%)</span>
+        <span class="badge-moderate">■ Moderate Similarity (35-65%)</span>
+        <span class="badge-clear">■ Clear / Low Similarity (<35%)</span>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
+
+# Render interactive sentence heatmap pills
+heatmap_html = "<div style='line-height:2.2; background:#11192d; padding:18px; border-radius:10px; border:1px solid #1e293b; max-height:280px; overflow-y:auto;'>"
+for s in sentence_matches:
+    idx = s.get("submitted_index", 0)
+    cat = s.get("classification", "Unmatched")
+    text_snippet = s.get("submitted_original", "")
+
+    bg_color = "rgba(100, 116, 139, 0.2)"
+    text_color = "#94a3b8"
+    border_color = "#334155"
+
+    if cat == "Exact match":
+        bg_color = "rgba(239, 68, 68, 0.25)"
+        text_color = "#fca5a5"
+        border_color = "#ef4444"
+    elif cat == "Possible paraphrase":
+        bg_color = "rgba(168, 85, 247, 0.25)"
+        text_color = "#d8b4fe"
+        border_color = "#a855f7"
+    elif cat == "High similarity":
+        bg_color = "rgba(245, 158, 11, 0.25)"
+        text_color = "#fde68a"
+        border_color = "#f59e0b"
+    elif cat == "Moderate similarity":
+        bg_color = "rgba(59, 130, 246, 0.25)"
+        text_color = "#93c5fd"
+        border_color = "#3b82f6"
+    elif cat == "Unmatched":
+        bg_color = "rgba(16, 185, 129, 0.15)"
+        text_color = "#6ee7b7"
+        border_color = "#10b981"
+
+    heatmap_html += (
+        f"<span style='background:{bg_color}; color:{text_color}; border:1px solid {border_color}; "
+        f"padding:4px 8px; margin:2px; border-radius:4px; font-size:0.88rem; display:inline-block;' "
+        f"title='Sentence #{idx+1}: {cat}'>#{idx+1} {text_snippet[:60]}...</span> "
+    )
+heatmap_html += "</div>"
+st.markdown(heatmap_html, unsafe_allow_html=True)
+
+# Heatmap Sentence Inspector
+st.write("")
+sentence_options = [
+    f"Sentence #{s['submitted_index']+1}: [{s['classification']}] {s['submitted_original'][:60]}..."
+    for s in sentence_matches
+]
+selected_sent_str = st.selectbox("🔍 Select Sentence to Inspect Details:", sentence_options, index=0)
+selected_idx = int(selected_sent_str.split(":")[0].replace("Sentence #", "")) - 1
+sel_sentence = sentence_matches[selected_idx]
+
+ins_col1, ins_col2 = st.columns(2)
+with ins_col1:
+    st.markdown("**Submitted Passage:**")
+    st.info(sel_sentence.get("submitted_original", ""))
+    st.caption(
+        f"Lexical Score: **{sel_sentence.get('lexical_similarity', 0.0)*100:.1f}%** | "
+        f"Semantic Score: **{f'{sel_sentence.get(\"semantic_similarity\")*100:.1f}%' if sel_sentence.get('semantic_similarity') is not None else 'N/A'}** | "
+        f"Word Count: **{sel_sentence.get('word_count', 0)}**"
+    )
+
+with ins_col2:
+    st.markdown(f"**Closest Reference Passage:** *(from {sel_sentence.get('best_ref_title', 'None')})*")
+    ref_passage = sel_sentence.get("best_ref_original", "")
+    if ref_passage:
+        st.success(ref_passage)
+    else:
+        st.write("No matching reference passage found (Passage is original/unmatched).")
+
+    # Display fired rule explanations
+    flags = sel_sentence.get("flags", [])
+    if flags:
+        st.markdown("**Symbolic Rule Advisories:**")
+        for f in flags:
+            st.warning(f"• **{f['rule_name']} ({f['severity']}):** {f['condition_met']}\n\n*Action:* {f['suggested_action']}")
+    else:
+        st.caption("✓ No academic risk rules triggered for this sentence.")
+
+st.write("---")
+
+# NOVELTY 4: Academic Paraphrasing Risk Analyzer
+st.subheader("🧬 Novelty 4: Academic Paraphrasing Risk Analyzer")
+st.markdown(
+    "Detects semantic concept alignment even when the author has replaced vocabulary with synonyms. "
+    "Flags sentences with **Low Lexical Similarity** but **Elevated Semantic Similarity**."
+)
+
+paraphrase_candidates = [
+    s for s in sentence_matches
+    if s.get("classification") == "Possible paraphrase" or (
+        s.get("semantic_similarity") is not None and
+        s.get("semantic_similarity") >= 0.70 and
+        s.get("lexical_similarity", 0.0) <= 0.45 and
+        not s.get("is_exact_match", False)
+    )
+]
+
+if paraphrase_candidates:
+    for pc in paraphrase_candidates:
+        with st.expander(f"⚠️ Paraphrase Alert: Sentence #{pc['submitted_index']+1} — Semantic {pc.get('semantic_similarity')*100:.1f}% vs Lexical {pc.get('lexical_similarity')*100:.1f}%", expanded=True):
+            p_col1, p_col2 = st.columns(2)
+            with p_col1:
+                st.markdown("**Submitted Rewording:**")
+                st.write(pc.get("submitted_original"))
+            with p_col2:
+                st.markdown(f"**Original Reference:** *({pc.get('best_ref_title')})*")
+                st.write(pc.get("best_ref_original"))
+            st.caption(
+                "💡 **Reasoning:** Concept and syntactic framing mirror the reference passage, although lexical phrasing was modified. "
+                "Ensure source credit is attributed in an adjacent citation."
+            )
+else:
+    st.success("✓ No significant unreferenced semantic paraphrase risks identified in current analysis.")
+
+st.write("---")
+
+# Detailed Audit Table & Interactive Filters
+st.subheader("📊 Complete Sentence Audit Table")
+
+filter_col1, filter_col2, filter_col3 = st.columns(3)
+with filter_col1:
+    cat_filter = st.multiselect(
+        "Filter by Classification",
+        options=["Exact match", "Possible paraphrase", "High similarity", "Moderate similarity", "Low similarity", "Unmatched"],
+        default=["Exact match", "Possible paraphrase", "High similarity", "Moderate similarity", "Low similarity", "Unmatched"]
+    )
+with filter_col2:
+    min_score = st.slider("Filter by Minimum Lexical Similarity (%)", 0, 100, 0, step=5)
+with filter_col3:
+    search_query = st.text_input("Filter by Passage Keyword", "")
+
+# Build and filter DataFrame
+df = generate_matches_dataframe(report)
+filtered_df = df[df["Classification"].isin(cat_filter)]
+filtered_df = filtered_df[filtered_df["Lexical Sim (%)"] >= min_score]
+if search_query.strip():
+    filtered_df = filtered_df[
+        filtered_df["Submitted Passage"].str.contains(search_query, case=False, na=False) |
+        filtered_df["Reference Passage"].str.contains(search_query, case=False, na=False)
+    ]
+
+st.dataframe(filtered_df, use_container_width=True, hide_index=True)
+
+# Export Section
+st.write("---")
+st.subheader("📥 Export Audit Reports")
+st.markdown("Download full analysis reports for academic review, grading archives, or viva presentation:")
+
+exp_col1, exp_col2, exp_col3 = st.columns(3)
+
+with exp_col1:
+    csv_data = export_report_csv(df)
+    st.download_button(
+        "📄 Download CSV Report",
+        data=csv_data,
+        file_name=f"veritext_report_{summary.get('submitted_title', 'doc').replace(' ', '_')}.csv",
+        mime="text/csv",
+        use_container_width=True
+    )
+
+with exp_col2:
+    json_data = export_report_json(report)
+    st.download_button(
+        "📊 Download JSON Report",
+        data=json_data,
+        file_name=f"veritext_report_{summary.get('submitted_title', 'doc').replace(' ', '_')}.json",
+        mime="application/json",
+        use_container_width=True
+    )
+
+with exp_col3:
+    html_data = export_report_html(report)
+    st.download_button(
+        "🌐 Download Standalone HTML Report",
+        data=html_data,
+        file_name=f"veritext_report_{summary.get('submitted_title', 'doc').replace(' ', '_')}.html",
+        mime="text/html",
+        use_container_width=True
+    )

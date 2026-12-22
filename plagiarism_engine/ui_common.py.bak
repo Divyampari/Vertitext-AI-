@@ -1,0 +1,202 @@
+"""Shared UI components, dark academic theme styling, and state management for VeriText AI."""
+
+import streamlit as st
+from plagiarism_engine.database import init_db
+
+THEME_CSS = """
+<style>
+    /* Google Fonts */
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+    html, body, [class*="css"] {
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Core Theme Colors */
+    :root {
+        --vt-bg-dark: #0a0f1d;
+        --vt-card-bg: #11192d;
+        --vt-card-border: #1e293b;
+        --vt-primary: #6366f1;
+        --vt-primary-light: #818cf8;
+        --vt-cyan: #06b6d4;
+        --vt-cyan-light: #22d3ee;
+        --vt-violet: #8b5cf6;
+        --vt-danger: #ef4444;
+        --vt-warning: #f59e0b;
+        --vt-success: #10b981;
+    }
+
+    /* Sidebar Styling */
+    section[data-testid="stSidebar"] {
+        background-color: #0b1120 !important;
+        border-right: 1px solid #1e293b;
+    }
+
+    /* Brand Header Box */
+    .vt-brand-box {
+        background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(6, 182, 212, 0.12));
+        border: 1px solid rgba(99, 102, 241, 0.3);
+        border-radius: 12px;
+        padding: 18px 24px;
+        margin-bottom: 24px;
+    }
+
+    .vt-title {
+        font-size: 1.85rem;
+        font-weight: 800;
+        background: linear-gradient(135deg, #a5b4fc, #38bdf8);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin: 0;
+        letter-spacing: -0.02em;
+    }
+
+    .vt-subtitle {
+        color: #94a3b8;
+        font-size: 0.95rem;
+        margin-top: 4px;
+        margin-bottom: 0;
+    }
+
+    /* Metric Cards */
+    .vt-metric-card {
+        background: #11192d;
+        border: 1px solid #1e293b;
+        border-radius: 10px;
+        padding: 18px;
+        text-align: center;
+        transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .vt-metric-card:hover {
+        border-color: #6366f1;
+        transform: translateY(-2px);
+    }
+
+    .vt-metric-value {
+        font-size: 2.1rem;
+        font-weight: 700;
+        line-height: 1.1;
+        margin: 8px 0;
+    }
+
+    .vt-metric-label {
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #94a3b8;
+    }
+
+    /* Badges */
+    .badge-exact {
+        background-color: rgba(239, 68, 68, 0.2);
+        color: #f87171;
+        border: 1px solid rgba(239, 68, 68, 0.5);
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+
+    .badge-paraphrase {
+        background-color: rgba(168, 85, 247, 0.2);
+        color: #c084fc;
+        border: 1px solid rgba(168, 85, 247, 0.5);
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+
+    .badge-high {
+        background-color: rgba(245, 158, 11, 0.2);
+        color: #fbbf24;
+        border: 1px solid rgba(245, 158, 11, 0.5);
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+
+    .badge-moderate {
+        background-color: rgba(59, 130, 246, 0.2);
+        color: #60a5fa;
+        border: 1px solid rgba(59, 130, 246, 0.5);
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+
+    .badge-clear {
+        background-color: rgba(16, 185, 129, 0.15);
+        color: #34d399;
+        border: 1px solid rgba(16, 185, 129, 0.4);
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+
+    /* Heatmap sentence pill */
+    .heatmap-pill {
+        display: inline-block;
+        padding: 6px 10px;
+        margin: 4px 2px;
+        border-radius: 6px;
+        font-size: 0.9rem;
+        line-height: 1.4;
+        cursor: pointer;
+        border: 1px solid transparent;
+    }
+
+    /* Callout notice */
+    .vt-callout {
+        background: rgba(30, 41, 59, 0.5);
+        border-left: 4px solid #06b6d4;
+        padding: 14px 18px;
+        border-radius: 0 8px 8px 0;
+        margin: 16px 0;
+        font-size: 0.88rem;
+        color: #cbd5e1;
+    }
+</style>
+"""
+
+
+def apply_theme():
+    """Apply styling and ensure DB initialization in Streamlit session."""
+    st.markdown(THEME_CSS, unsafe_allow_html=True)
+    if "db_initialized" not in st.session_state:
+        init_db()
+        st.session_state.db_initialized = True
+    if "current_report" not in st.session_state:
+        st.session_state.current_report = None
+    if "selected_sentence_index" not in st.session_state:
+        st.session_state.selected_sentence_index = 0
+    if "sentence_resolutions" not in st.session_state:
+        st.session_state.sentence_resolutions = {}
+
+
+def render_brand_header(page_title: str, page_description: str):
+    """Render consistent header banner across pages."""
+    apply_theme()
+    st.markdown(
+        f"""
+        <div class="vt-brand-box">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                    <h1 class="vt-title">VeriText AI</h1>
+                    <p class="vt-subtitle">{page_title} &bull; {page_description}</p>
+                </div>
+                <div style="text-align:right;">
+                    <span style="background: rgba(99, 102, 241, 0.25); color: #c7d2fe; border: 1px solid rgba(99, 102, 241, 0.5); padding: 4px 12px; border-radius: 16px; font-size: 0.8rem; font-weight: 600;">
+                        Academic Intelligence v1.0
+                    </span>
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )

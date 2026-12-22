@@ -1,0 +1,245 @@
+"""Page: New Plagiarism Analysis
+
+Supports:
+- Pasted text and TXT, PDF, DOCX uploads for submitted document
+- Multi-document reference uploads (TXT, PDF, DOCX) + library multi-selection
+- Scanned PDF detection and OCR advisories
+- Semantic analysis toggle and threshold customizations
+- Pre-analysis validation and text extraction preview
+"""
+
+import streamlit as st
+from plagiarism_engine.ui_common import apply_theme, render_brand_header
+from plagiarism_engine.file_extraction import extract_document
+from plagiarism_engine.preprocessing import validate_text
+from plagiarism_engine.database import get_all_references, save_analysis_history, get_setting
+from plagiarism_engine.pipeline import run_plagiarism_analysis
+from plagiarism_engine.semantic_analysis import is_semantic_available
+
+apply_theme()
+render_brand_header(
+    page_title="New Plagiarism Analysis",
+    page_description="Submit documents, configure reference baselines, and initiate multi-layered AI comparison"
+)
+
+# Initialize input session state
+if "sub_title" not in st.session_state:
+    st.session_state.sub_title = "Academic Paper Draft"
+if "sub_text" not in st.session_state:
+    st.session_state.sub_text = ""
+if "uploaded_refs" not in st.session_state:
+    st.session_state.uploaded_refs = []
+
+# Main Input Form
+col_left, col_right = st.columns([1, 1])
+
+with col_left:
+    st.subheader("1. Submitted Document")
+    doc_title = st.text_input(
+        "Document Title / Identifier",
+        value=st.session_state.sub_title,
+        help="Specify an academic title or student submission ID"
+    )
+
+    input_mode = st.radio("Submission Method", ["Paste Text", "Upload File (TXT, PDF, DOCX)"], horizontal=True)
+
+    extracted_sub_text = ""
+    sub_extraction_warnings = []
+
+    if input_mode == "Paste Text":
+        extracted_sub_text = st.text_area(
+            "Paste Submission Text",
+            value=st.session_state.sub_text,
+            height=280,
+            placeholder="Paste your assignment, thesis draft, or research paper text here..."
+        )
+    else:
+        uploaded_sub_file = st.file_uploader(
+            "Upload Submission File",
+            type=["txt", "pdf", "docx"],
+            help="Supported formats: .txt, .pdf (native searchable), .docx"
+        )
+        if uploaded_sub_file:
+            res = extract_document(uploaded_sub_file.getvalue(), uploaded_sub_file.name)
+            if res["success"]:
+                extracted_sub_text = res["text"]
+                sub_extraction_warnings.extend(res.get("warnings", []))
+                st.success(f"Extracted {len(extracted_sub_text.split())} words from '{uploaded_sub_file.name}'")
+            else:
+                st.error(res["error"])
+                if res.get("is_scanned"):
+                    st.warning("⚠️ Scanned PDF detected: PyMuPDF could not find text layers. OCR is required.")
+
+    # Validation check
+    if extracted_sub_text:
+        is_valid, val_msg = validate_text(extracted_sub_text, min_words=5)
+        if not is_valid:
+            st.warning(f"⚠️ Validation Warning: {val_msg}")
+
+with col_right:
+    st.subheader("2. Reference Documents Baseline")
+
+    ref_tabs = st.tabs(["Upload References", "Select from Reference Library", "Paste Reference"])
+
+    active_references = []
+
+    with ref_tabs[0]:
+        uploaded_ref_files = st.file_uploader(
+            "Upload Reference Documents",
+            type=["txt", "pdf", "docx"],
+            accept_multiple_files=True,
+            key="multi_ref_uploader"
+        )
+        if uploaded_ref_files:
+            for f in uploaded_ref_files:
+                r_res = extract_document(f.getvalue(), f.name)
+                if r_res["success"] and r_res["text"].strip():
+                    active_references.append({
+                        "id": None,
+                        "title": f.name,
+                        "text": r_res["text"]
+                    })
+                    st.caption(f"✓ '{f.name}' ({len(r_res['text'].split())} words)")
+                else:
+                    st.caption(f"⚠️ Failed to extract '{f.name}': {r_res.get('error')}")
+
+    with ref_tabs[1]:
+        saved_refs = get_all_references()
+        if saved_refs:
+            st.write("Select documents stored in local SQLite library:")
+            selected_ref_ids = []
+            for sr in saved_refs:
+                chk = st.checkbox(
+                    f"**{sr['title']}** — {sr.get('author', 'Unknown')} ({sr.get('word_count', 0)} words)",
+                    key=f"lib_ref_{sr['id']}"
+                )
+                if chk:
+                    active_references.append({
+                        "id": sr["id"],
+                        "title": sr["title"],
+                        "text": sr["text_content"]
+                    })
+        else:
+            st.info("No documents currently stored in Reference Library. Use the 'Reference Library' page to add persistent references.")
+
+    with ref_tabs[2]:
+        pasted_ref_title = st.text_input("Pasted Reference Title", value="Primary Source Reference")
+        pasted_ref_text = st.text_area(
+            "Paste Reference Text",
+            height=160,
+            placeholder="Paste source publication or article text here..."
+        )
+        if pasted_ref_text.strip():
+            active_references.append({
+                "id": None,
+                "title": pasted_ref_title,
+                "text": pasted_ref_text
+            })
+
+    # Summary of active references
+    st.markdown(
+        f"""
+        <div style="background:#11192d; border:1px solid #1e293b; border-radius:8px; padding:12px 16px; margin-top:14px;">
+            <strong>Total References Configured:</strong> <span style="color:#38bdf8; font-weight:700;">{len(active_references)}</span>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+st.write("---")
+
+# Analysis Configuration & Advanced Options
+with st.expander("⚙️ Analysis Settings & Configurable Thresholds", expanded=False):
+    cfg_col1, cfg_col2, cfg_col3 = st.columns(3)
+    with cfg_col1:
+        sem_avail, sem_msg = is_semantic_available()
+        enable_semantic = st.toggle("Enable Neural Semantic Matching", value=sem_avail, disabled=not sem_avail)
+        if not sem_avail:
+            st.caption(f"Semantic model unavailable: {sem_msg}")
+        else:
+            st.caption("Uses SentenceTransformers (all-MiniLM-L6-v2) for deep paraphrase detection.")
+
+    with cfg_col2:
+        paraphrase_threshold = st.slider(
+            "Paraphrase Semantic Threshold",
+            min_value=0.50,
+            max_value=0.95,
+            value=0.72,
+            step=0.02,
+            help="Minimum semantic similarity required to trigger potential paraphrase flag when lexical overlap is low."
+        )
+
+    with cfg_col3:
+        unattributed_threshold = st.slider(
+            "Unattributed Similarity Threshold",
+            min_value=0.50,
+            max_value=0.95,
+            value=0.65,
+            step=0.05,
+            help="Threshold above which passages lacking nearby citation are flagged for review."
+        )
+
+# Action Buttons
+btn_col1, btn_col2, btn_col3 = st.columns([2, 1, 1])
+
+with btn_col1:
+    start_analysis = st.button("🚀 Run Plagiarism & Similarity Analysis", type="primary", use_container_width=True)
+
+with btn_col2:
+    if st.button("🔄 Clear Input Form", use_container_width=True):
+        st.session_state.sub_text = ""
+        st.session_state.sub_title = "Academic Paper Draft"
+        st.rerun()
+
+with btn_col3:
+    # Quick load sample data button
+    if st.button("🧪 Load Synthetic Demo Data", use_container_width=True):
+        try:
+            with open("sample_data/submitted_mixed_assignment.txt", "r", encoding="utf-8") as f:
+                st.session_state.sub_text = f.read()
+            st.session_state.sub_title = "Synthetic Term Paper (Mixed Case)"
+            st.rerun()
+        except Exception as e:
+            st.error(f"Could not load sample data: {e}")
+
+# Execute Analysis
+if start_analysis:
+    if not extracted_sub_text or not extracted_sub_text.strip():
+        st.error("Cannot run analysis: Submitted document text is empty. Please paste text or upload a file.")
+    elif len(active_references) == 0:
+        st.warning("⚠️ No reference documents selected. VeriText AI requires at least one reference document to perform comparison.")
+    else:
+        with st.spinner("Analyzing document structure, computing TF-IDF n-grams, and evaluating symbolic rules..."):
+            threshold_overrides = {
+                "paraphrase_semantic_min": paraphrase_threshold,
+                "unattributed_lexical_min": unattributed_threshold
+            }
+
+            report = run_plagiarism_analysis(
+                submitted_title=doc_title,
+                submitted_text=extracted_sub_text,
+                references=active_references,
+                enable_semantic=enable_semantic,
+                thresholds=threshold_overrides,
+                extraction_warnings=sub_extraction_warnings
+            )
+
+            # Store in session state
+            st.session_state.current_report = report
+
+            # Save to SQLite history if persistence is enabled
+            save_analysis_history(
+                submitted_title=doc_title,
+                submitted_sha256=report["summary"]["submitted_sha256"],
+                ref_count=len(active_references),
+                overall_lexical_similarity=report["summary"]["overall_lexical_similarity"],
+                exact_matches_count=report["summary"]["exact_matches"],
+                high_sim_count=report["summary"]["high_similarity_matches"],
+                paraphrase_risk_count=report["summary"]["paraphrase_risks"],
+                citation_concerns_count=report["summary"]["citation_concerns"],
+                summary_dict=report["summary"],
+                report_dict=report
+            )
+
+            st.success("✅ Analysis completed successfully! Report generated and saved to history.")
+            st.info("👉 Navigate to **'3. Detailed Similarity Report'** in the sidebar to view full interactive sentence heatmaps and download reports.")

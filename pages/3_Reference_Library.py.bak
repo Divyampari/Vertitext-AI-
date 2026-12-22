@@ -1,0 +1,134 @@
+"""Page: Reference Library
+
+Novelty 3: Local Reference-Document Repository
+Features:
+- Add reference documents via text input or file upload (TXT, PDF, DOCX)
+- SHA-256 fingerprinting for automatic duplicate detection
+- Real-time search by title, author, or content
+- Safe deletion with user confirmation
+- Transparency notice regarding local baseline scope
+"""
+
+import streamlit as st
+import pandas as pd
+
+from plagiarism_engine.ui_common import apply_theme, render_brand_header
+from plagiarism_engine.database import (
+    add_reference,
+    get_all_references,
+    search_references,
+    delete_reference,
+    get_reference_by_id
+)
+from plagiarism_engine.file_extraction import extract_document
+
+apply_theme()
+render_brand_header(
+    page_title="Reference Document Library",
+    page_description="Manage persistent reference baselines stored locally in SQLite with SHA-256 deduplication"
+)
+
+# Notification banner
+st.markdown(
+    """
+    <div class="vt-callout">
+        <strong>Repository Scope:</strong> This library stores local baseline documents supplied by instructors or researchers.
+        It does not search external paywalled journal APIs or public internet repositories.
+    </div>
+    """,
+    unsafe_allow_html=True
+)
+
+tab_browse, tab_add = st.tabs(["📚 Browse & Search Library", "➕ Add New Reference Document"])
+
+# --- TAB 1: BROWSE & SEARCH ---
+with tab_browse:
+    search_col1, search_col2 = st.columns([3, 1])
+    with search_col1:
+        search_query = st.text_input("🔍 Search References by Title, Author, or Content:", "")
+    with search_col2:
+        category_filter = st.selectbox("Category Filter", ["All Categories", "Academic", "Textbook", "Article", "Student Work"])
+
+    if search_query.strip():
+        refs = search_references(search_query)
+    else:
+        refs = get_all_references()
+
+    if category_filter != "All Categories":
+        refs = [r for r in refs if r.get("category") == category_filter]
+
+    st.write(f"Showing **{len(refs)}** reference document(s) in local repository:")
+
+    if refs:
+        for r in refs:
+            with st.expander(f"📄 **{r['title']}** — {r.get('author', 'Unknown')} ({r.get('word_count', 0)} words)", expanded=False):
+                r_col1, r_col2 = st.columns([3, 1])
+                with r_col1:
+                    st.caption(f"**ID:** #{r['id']} | **Category:** {r.get('category')} | **Added:** {r.get('created_at')}")
+                    st.caption(f"**SHA-256 Fingerprint:** `{r.get('sha256')}`")
+                    st.text_area("Document Preview", value=r.get("text_content", "")[:1200] + ("..." if len(r.get("text_content", "")) > 1200 else ""), height=180, disabled=True, key=f"prev_{r['id']}")
+                with r_col2:
+                    st.write("")
+                    st.write("")
+                    confirm_key = f"del_confirm_{r['id']}"
+                    if st.button("🗑️ Delete Document", key=f"del_btn_{r['id']}", type="secondary", use_container_width=True):
+                        st.session_state[confirm_key] = True
+
+                    if st.session_state.get(confirm_key, False):
+                        st.warning(f"Confirm deletion of '{r['title']}'?")
+                        c_col1, c_col2 = st.columns(2)
+                        with c_col1:
+                            if st.button("Yes, Delete", key=f"yes_del_{r['id']}", type="primary", use_container_width=True):
+                                delete_reference(r["id"])
+                                st.session_state[confirm_key] = False
+                                st.success("Document deleted.")
+                                st.rerun()
+                        with c_col2:
+                            if st.button("Cancel", key=f"no_del_{r['id']}", use_container_width=True):
+                                st.session_state[confirm_key] = False
+                                st.rerun()
+    else:
+        st.info("No matching reference documents found. Use the 'Add New Reference Document' tab to populate your library.")
+
+# --- TAB 2: ADD NEW REFERENCE ---
+with tab_add:
+    st.subheader("Add Document to Reference Library")
+    add_method = st.radio("Upload Method", ["Paste Text Directly", "Upload Document File (TXT, PDF, DOCX)"], horizontal=True)
+
+    add_title = st.text_input("Document Title *", placeholder="e.g. Attention Is All You Need (Vaswani et al.)")
+    add_author = st.text_input("Author(s) / Origin", placeholder="e.g. Ashish Vaswani, Noam Shazeer, et al.")
+    add_category = st.selectbox("Category", ["Academic", "Textbook", "Article", "Student Work", "General"])
+
+    extracted_ref_content = ""
+
+    if add_method == "Paste Text Directly":
+        extracted_ref_content = st.text_area("Reference Text Content *", height=240, placeholder="Paste reference document content here...")
+    else:
+        uploaded_file = st.file_uploader("Select File", type=["txt", "pdf", "docx"], key="add_ref_file")
+        if uploaded_file:
+            res = extract_document(uploaded_file.getvalue(), uploaded_file.name)
+            if res["success"]:
+                extracted_ref_content = res["text"]
+                st.success(f"✓ Extracted {len(extracted_ref_content.split())} words from '{uploaded_file.name}'")
+                if not add_title.strip():
+                    add_title = uploaded_file.name
+            else:
+                st.error(res["error"])
+
+    if st.button("💾 Save to Reference Library", type="primary"):
+        if not add_title.strip():
+            st.error("Please provide a document title.")
+        elif not extracted_ref_content.strip():
+            st.error("Document content cannot be empty.")
+        else:
+            ok, msg, new_id = add_reference(
+                title=add_title,
+                text_content=extracted_ref_content,
+                author=add_author,
+                category=add_category
+            )
+            if ok:
+                st.success(f"✅ {msg} (ID: #{new_id})")
+                st.rerun()
+            else:
+                st.warning(f"⚠️ {msg}")

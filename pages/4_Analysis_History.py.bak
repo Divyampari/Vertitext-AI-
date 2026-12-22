@@ -1,0 +1,104 @@
+"""Page: Analysis History & Privacy Controls
+
+Features:
+- View saved analysis runs from SQLite database
+- Re-open past reports directly into active session
+- Delete individual records with confirmation dialog
+- Purge entire history with safety confirmation
+- Toggle persistence setting for strict privacy compliance
+"""
+
+import streamlit as st
+import pandas as pd
+
+from plagiarism_engine.ui_common import apply_theme, render_brand_header
+from plagiarism_engine.database import (
+    get_analysis_history,
+    get_analysis_by_id,
+    delete_analysis_by_id,
+    clear_all_history,
+    get_setting,
+    set_setting
+)
+
+apply_theme()
+render_brand_header(
+    page_title="Analysis History & Privacy",
+    page_description="Review historical reports, re-open past evaluations, and configure local retention policies"
+)
+
+# Privacy & Retention Configuration
+with st.expander("🔒 Privacy & Retention Policy Settings", expanded=False):
+    st.markdown(
+        """
+        **Data Retention Disclosure:**
+        - VeriText AI stores structured analysis metadata (metrics, sentence match indices, and document hashes) locally in SQLite (`veritext.db`).
+        - Full raw files and uploaded binaries are discarded after extraction to preserve user confidentiality.
+        - No document content or telemetry is transmitted across external networks.
+        """
+    )
+    current_pers = get_setting("history_persistence", "true").lower() == "true"
+    new_pers = st.toggle("Enable Local Report Persistence", value=current_pers)
+    if new_pers != current_pers:
+        set_setting("history_persistence", "true" if new_pers else "false")
+        st.success(f"Persistence setting updated: {'Enabled' if new_pers else 'Disabled (Temporary In-Memory Only)'}")
+        st.rerun()
+
+st.write("")
+
+# History Records
+history = get_analysis_history(limit=50)
+
+header_col1, header_col2 = st.columns([3, 1])
+with header_col1:
+    st.subheader(f"Saved Reports ({len(history)})")
+with header_col2:
+    if history:
+        if st.button("🧹 Clear All History", type="secondary", use_container_width=True):
+            st.session_state["confirm_clear_all"] = True
+
+if st.session_state.get("confirm_clear_all", False):
+    st.warning("⚠️ Are you sure you want to delete ALL historical analysis records? This cannot be undone.")
+    ca_col1, ca_col2 = st.columns(2)
+    with ca_col1:
+        if st.button("Yes, Purge History", type="primary"):
+            clear_all_history()
+            st.session_state["confirm_clear_all"] = False
+            st.success("All historical reports deleted.")
+            st.rerun()
+    with ca_col2:
+        if st.button("Cancel"):
+            st.session_state["confirm_clear_all"] = False
+            st.rerun()
+
+if history:
+    for h in history:
+        with st.expander(f"📋 **{h['submitted_title']}** — {h['created_at']} (Peak Lexical: {h['overall_lexical_similarity']*100:.1f}%)"):
+            col_info, col_actions = st.columns([3, 1])
+            with col_info:
+                st.caption(f"**Run ID:** #{h['id']} | **References Compared:** {h['ref_count']}")
+                st.caption(
+                    f"**Exact Matches:** {h['exact_matches_count']} | "
+                    f"**Paraphrase Risks:** {h['paraphrase_risk_count']} | "
+                    f"**Citation Concerns:** {h['citation_concerns_count']}"
+                )
+
+            with col_actions:
+                # Load Report button
+                if st.button("🔍 Open Report", key=f"open_hist_{h['id']}", type="primary", use_container_width=True):
+                    full_entry = get_analysis_by_id(h["id"])
+                    if full_entry and full_entry.get("report_dict"):
+                        st.session_state.current_report = full_entry["report_dict"]
+                        st.success(f"Loaded report for '{h['submitted_title']}' into active session!")
+                        st.switch_page("pages/2_Detailed_Report.py")
+                    else:
+                        st.error("Report payload is missing or incomplete.")
+
+                # Delete single entry
+                del_key = f"del_hist_{h['id']}"
+                if st.button("🗑️ Delete", key=del_key, use_container_width=True):
+                    delete_analysis_by_id(h["id"])
+                    st.success("Record deleted.")
+                    st.rerun()
+else:
+    st.info("No saved analysis reports found in local history. Completed analyses will be listed here automatically.")

@@ -1,0 +1,203 @@
+"""VeriText AI — Intelligent Plagiarism & Academic Similarity Analyzer
+Main Application Entrypoint and Overview Dashboard
+"""
+
+import streamlit as st
+import pandas as pd
+from datetime import datetime
+
+from plagiarism_engine.ui_common import apply_theme, render_brand_header
+from plagiarism_engine.database import (
+    get_all_references,
+    get_analysis_history,
+    get_setting,
+    init_db
+)
+from plagiarism_engine.semantic_analysis import is_semantic_available
+
+# Configure Page
+st.set_page_config(
+    page_title="VeriText AI — Academic Similarity Analyzer",
+    page_icon="🛡️",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+# Apply Dark Academic Theme & Initialize DB
+apply_theme()
+init_db()
+
+# Brand Header
+render_brand_header(
+    page_title="Overview Dashboard",
+    page_description="Real-time academic similarity monitoring, analysis statistics, and engine status"
+)
+
+# Fetch Real Application Statistics from SQLite
+references = get_all_references()
+history = get_analysis_history(limit=100)
+
+total_refs = len(references)
+total_analyses = len(history)
+
+total_exact_matches = sum(h.get("exact_matches_count", 0) for h in history)
+total_paraphrase_risks = sum(h.get("paraphrase_risk_count", 0) for h in history)
+total_citation_concerns = sum(h.get("citation_concerns_count", 0) for h in history)
+
+avg_lex_sim = (
+    sum(h.get("overall_lexical_similarity", 0.0) for h in history) / total_analyses
+    if total_analyses > 0 else 0.0
+)
+
+# Top Metric Cards
+col1, col2, col3, col4, col5 = st.columns(5)
+
+with col1:
+    st.markdown(
+        f"""
+        <div class="vt-metric-card">
+            <div class="vt-metric-label">Analyses Executed</div>
+            <div class="vt-metric-value" style="color:#818cf8;">{total_analyses}</div>
+            <div style="font-size:0.75rem; color:#64748b;">Stored in local SQLite</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+with col2:
+    st.markdown(
+        f"""
+        <div class="vt-metric-card">
+            <div class="vt-metric-label">Reference Documents</div>
+            <div class="vt-metric-value" style="color:#38bdf8;">{total_refs}</div>
+            <div style="font-size:0.75rem; color:#64748b;">In local library</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+with col3:
+    st.markdown(
+        f"""
+        <div class="vt-metric-card">
+            <div class="vt-metric-label">Mean Lexical Match</div>
+            <div class="vt-metric-value" style="color:#34d399;">{avg_lex_sim*100:.1f}%</div>
+            <div style="font-size:0.75rem; color:#64748b;">Historical TF-IDF avg</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+with col4:
+    st.markdown(
+        f"""
+        <div class="vt-metric-card">
+            <div class="vt-metric-label">Verbatim Matches</div>
+            <div class="vt-metric-value" style="color:#f87171;">{total_exact_matches}</div>
+            <div style="font-size:0.75rem; color:#64748b;">Exact sentence pairs</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+with col5:
+    st.markdown(
+        f"""
+        <div class="vt-metric-card">
+            <div class="vt-metric-label">Paraphrase Flags</div>
+            <div class="vt-metric-value" style="color:#c084fc;">{total_paraphrase_risks}</div>
+            <div style="font-size:0.75rem; color:#64748b;">Semantic divergence</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+st.write("")
+
+# Action Hub & Engine Status
+left_col, right_col = st.columns([2, 1])
+
+with left_col:
+    st.subheader("⚡ Quick Navigation & Analysis Workflow")
+    q_col1, q_col2, q_col3 = st.columns(3)
+    with q_col1:
+        st.info("📄 **New Analysis**\n\nSubmit pasted text or upload TXT/PDF/DOCX to compare against references.")
+    with q_col2:
+        st.info("📚 **Reference Library**\n\nAdd, search, and manage reference papers stored with SHA-256 deduplication.")
+    with q_col3:
+        st.info("🔍 **AI Review Assistant**\n\nReview evidence-grounded recommendations for academic revisions.")
+
+    st.subheader("📋 Recent Analysis Runs")
+    if history:
+        hist_table = []
+        for h in history[:6]:
+            hist_table.append({
+                "Run ID": f"#{h['id']}",
+                "Submitted Document": h["submitted_title"],
+                "Date & Time": h["created_at"],
+                "References": h["ref_count"],
+                "Peak Lexical": f"{h['overall_lexical_similarity']*100:.1f}%",
+                "Exact Matches": h["exact_matches_count"],
+                "Paraphrases": h["paraphrase_risk_count"]
+            })
+        st.dataframe(pd.DataFrame(hist_table), use_container_width=True, hide_index=True)
+    else:
+        st.markdown(
+            """
+            <div style="padding:20px; background:#11192d; border:1px dashed #334155; border-radius:8px; text-align:center; color:#94a3b8;">
+                No prior analyses recorded in SQLite database. Start your first analysis from the sidebar.
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+with right_col:
+    st.subheader("🛡️ AI Engine & Pipeline Status")
+
+    sem_avail, sem_msg = is_semantic_available()
+    sem_status = "Active (MiniLM-L6-v2)" if sem_avail else "Fallback (Lexical Only)"
+    sem_color = "#34d399" if sem_avail else "#f59e0b"
+
+    st.markdown(
+        f"""
+        <div style="background:#11192d; border:1px solid #1e293b; border-radius:10px; padding:20px;">
+            <div style="margin-bottom:12px; display:flex; justify-content:space-between;">
+                <span style="color:#94a3b8; font-size:0.9rem;">Lexical Engine:</span>
+                <span style="color:#34d399; font-weight:600; font-size:0.85rem;">Active (TF-IDF & N-Grams)</span>
+            </div>
+            <div style="margin-bottom:12px; display:flex; justify-content:space-between;">
+                <span style="color:#94a3b8; font-size:0.9rem;">Semantic Engine:</span>
+                <span style="color:{sem_color}; font-weight:600; font-size:0.85rem;">{sem_status}</span>
+            </div>
+            <div style="margin-bottom:12px; display:flex; justify-content:space-between;">
+                <span style="color:#94a3b8; font-size:0.9rem;">Rule Reasoner:</span>
+                <span style="color:#34d399; font-weight:600; font-size:0.85rem;">Active (7 Symbolic Rules)</span>
+            </div>
+            <div style="margin-bottom:12px; display:flex; justify-content:space-between;">
+                <span style="color:#94a3b8; font-size:0.9rem;">Citation Analyzer:</span>
+                <span style="color:#34d399; font-weight:600; font-size:0.85rem;">Active (Author-Year / [n])</span>
+            </div>
+            <div style="margin-bottom:12px; display:flex; justify-content:space-between;">
+                <span style="color:#94a3b8; font-size:0.9rem;">Database Persistence:</span>
+                <span style="color:#34d399; font-weight:600; font-size:0.85rem;">SQLite (veritext.db)</span>
+            </div>
+            <div style="margin-bottom:0px; display:flex; justify-content:space-between;">
+                <span style="color:#94a3b8; font-size:0.9rem;">Internet Dependency:</span>
+                <span style="color:#38bdf8; font-weight:600; font-size:0.85rem;">0% (100% Local Execution)</span>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.write("")
+    st.markdown(
+        """
+        <div class="vt-callout">
+            <strong>Academic Integrity Advisory:</strong> VeriText AI is an objective decision-support tool.
+            Similarity scores describe mathematical lexical and semantic overlap with configured reference texts,
+            not definitive determinations of plagiarism.
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
